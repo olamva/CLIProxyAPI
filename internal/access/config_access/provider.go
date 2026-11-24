@@ -100,6 +100,19 @@ func (p *provider) Authenticate(_ context.Context, r *http.Request) (*sdkaccess.
 		}
 	}
 
+	// Accept Claude Code OAuth bearer tokens from local clients so Claude CLI can
+	// stay in native OAuth mode (which enables Anthropic-Ratelimit-Unified-* parsing)
+	// without requiring apiKeyHelper.
+	if strings.HasPrefix(apiKey, "sk-ant-oat") {
+		return &sdkaccess.Result{
+			Provider:  p.Identifier(),
+			Principal: "claude-oauth",
+			Metadata: map[string]string{
+				"source": "claude-oauth",
+			},
+		}, nil
+	}
+
 	return nil, sdkaccess.NewInvalidCredentialError()
 }
 
