@@ -1,0 +1,14 @@
+{
+  "id": "d2236a76",
+  "ts": "2026-10-28T13:53:36+00:00",
+  "text": "Sandboxed GitHub clone could not resolve github.com; approved clone succeeded outside the sandbox",
+  "tags": [
+    "network",
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/Developer/CLIProxyAPI",
+  "branch": "main"
+}

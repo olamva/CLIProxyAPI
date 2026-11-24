@@ -1,0 +1,14 @@
+{
+  "id": "1f54019b",
+  "ts": "2026-10-28T14:00:48+00:00",
+  "text": "go version inspection triggered a blocked Go 1.26.10 toolchain download in the sandbox",
+  "tags": [
+    "go",
+    "tools"
+  ],
+  "who": "agent",
+  "model": "gpt-6-luna",
+  "session": "",
+  "where": "/Users/olavassbotn/Developer/CLIProxyAPI",
+  "branch": "fix/claude-unified-reset-header"
+}
