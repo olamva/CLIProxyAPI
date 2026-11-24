@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -608,6 +609,7 @@ func (h *ClaudeCodeAPIHandler) WriteErrorResponse(c *gin.Context, msg *interface
 			}
 		}
 	}
+	setClaudeUnifiedRateLimitHeaders(c.Writer.Header(), status, msg)
 
 	body, err := json.Marshal(h.toClaudeError(msg))
 	if err != nil {
@@ -619,6 +621,78 @@ func (h *ClaudeCodeAPIHandler) WriteErrorResponse(c *gin.Context, msg *interface
 	}
 	c.Status(status)
 	_, _ = c.Writer.Write(body)
+}
+
+func setClaudeUnifiedRateLimitHeaders(headers http.Header, status int, msg *interfaces.ErrorMessage) {
+	if headers == nil || msg == nil || msg.Error == nil || status != http.StatusTooManyRequests {
+		return
+	}
+	type modelCooldown interface {
+		IsModelCooldown() bool
+	}
+	type retryAfterProvider interface {
+		RetryAfter() *time.Duration
+	}
+	if strings.TrimSpace(headers.Get("Retry-After")) == "" {
+		var ra retryAfterProvider
+		if errors.As(msg.Error, &ra) && ra != nil {
+			if d := ra.RetryAfter(); d != nil && *d > 0 {
+				secs := int64((*d + time.Second - 1) / time.Second)
+				if secs < 1 {
+					secs = 1
+				}
+				headers.Set("Retry-After", strconv.FormatInt(secs, 10))
+			}
+		}
+	}
+	var cooldown modelCooldown
+	isCooldown := errors.As(msg.Error, &cooldown) && cooldown.IsModelCooldown()
+	if !isCooldown && strings.TrimSpace(headers.Get("Retry-After")) == "" && strings.TrimSpace(headers.Get("Anthropic-Ratelimit-Unified-Reset")) == "" {
+		return
+	}
+	statusHeader := "Anthropic-Ratelimit-Unified-Status"
+	currentStatus := strings.TrimSpace(headers.Get(statusHeader))
+	if currentStatus != "" && !strings.EqualFold(currentStatus, "rejected") {
+		return
+	}
+	claimHeader := "Anthropic-Ratelimit-Unified-Representative-Claim"
+	overageHeader := "Anthropic-Ratelimit-Unified-Overage-Status"
+	ensureClaim := func() {
+		if strings.TrimSpace(headers.Get(claimHeader)) == "" && strings.TrimSpace(headers.Get(overageHeader)) == "" {
+			headers.Set(claimHeader, "five_hour")
+		}
+	}
+	if headers.Get("Anthropic-Ratelimit-Unified-Reset") != "" {
+		if currentStatus == "" {
+			headers.Set(statusHeader, "rejected")
+		}
+		ensureClaim()
+		return
+	}
+	resetAt, ok := claudeResetAtFromRetryAfter(headers.Get("Retry-After"), time.Now())
+	if !ok {
+		return
+	}
+	if currentStatus == "" {
+		headers.Set(statusHeader, "rejected")
+	}
+	headers.Set("Anthropic-Ratelimit-Unified-Reset", strconv.FormatInt(resetAt, 10))
+	ensureClaim()
+}
+
+func claudeResetAtFromRetryAfter(value string, now time.Time) (int64, bool) {
+	value = strings.TrimSpace(value)
+	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
+		if seconds <= 0 || seconds > int64((7*24*time.Hour+time.Hour)/time.Second) {
+			return 0, false
+		}
+		return now.Add(time.Duration(seconds) * time.Second).Unix(), true
+	}
+	resetAt, err := http.ParseTime(value)
+	if err != nil || !resetAt.After(now) || resetAt.Sub(now) > 7*24*time.Hour+time.Hour {
+		return 0, false
+	}
+	return resetAt.Unix(), true
 }
 
 func claudeErrorText(err error) string {
