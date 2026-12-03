@@ -572,7 +572,7 @@ func (o *ClaudeAuth) refreshTokensSingleFlight(ctx context.Context, refreshToken
 		return nil, &refreshHTTPError{
 			status:    resp.StatusCode,
 			message:   message,
-			retryable: resp.StatusCode >= http.StatusInternalServerError,
+			retryable: false,
 		}
 	}
 

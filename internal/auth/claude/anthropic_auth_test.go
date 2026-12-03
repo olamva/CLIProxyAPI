@@ -301,6 +301,44 @@ func TestRefreshTokensWithRetry_DoesNotReplayAfterResponseReadError(t *testing.T
 	}
 }
 
+func TestRefreshTokensWithRetry_DoesNotReplayAfterServerError(t *testing.T) {
+	resetClaudeRefreshState()
+	defer resetClaudeRefreshState()
+
+	var calls int32
+	auth := &ClaudeAuth{
+		httpClient: &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if atomic.AddInt32(&calls, 1) == 1 {
+					return &http.Response{
+						StatusCode: http.StatusBadGateway,
+						Body:       io.NopCloser(strings.NewReader(`upstream reset`)),
+						Header:     make(http.Header),
+						Request:    req,
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusBadRequest,
+					Body:       io.NopCloser(strings.NewReader(`{"error":"invalid_grant","error_description":"Refresh token not found or invalid"}`)),
+					Header:     make(http.Header),
+					Request:    req,
+				}, nil
+			}),
+		},
+	}
+
+	_, err := auth.RefreshTokensWithRetry(context.Background(), "single-use-refresh-token", 3)
+	if err == nil {
+		t.Fatal("expected refresh error")
+	}
+	if got := atomic.LoadInt32(&calls); got != 1 {
+		t.Fatalf("expected one refresh attempt after a 5xx, got %d", got)
+	}
+	if strings.Contains(err.Error(), "invalid_grant") {
+		t.Fatalf("a 5xx must not be replayed into invalid_grant, got %v", err)
+	}
+}
+
 func TestRefreshTokensWithRetry_DoesNotReplayAfterJSONDecodeError(t *testing.T) {
 	resetClaudeRefreshState()
 	defer resetClaudeRefreshState()
