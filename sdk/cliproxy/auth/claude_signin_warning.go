@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"testing"
 
 	log "github.com/sirupsen/logrus"
 )
@@ -14,11 +15,11 @@ import (
 var claudeSignInWarned sync.Map
 
 var notifyClaudeSignIn = func(message string) {
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS != "darwin" || testing.Testing() {
 		return
 	}
 	go func() {
-		_ = exec.Command("osascript", "-e", "on run argv", "-e", `display notification (item 1 of argv) with title "CLIProxyAPI" sound name "Basso"`, "-e", "end run", message).Run()
+		_ = exec.Command("osascript", "-e", "on run argv", "-e", `display alert "CLIProxyAPI" message (item 1 of argv) as critical`, "-e", "end run", message).Run()
 	}()
 }
 
