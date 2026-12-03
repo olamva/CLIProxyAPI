@@ -1492,6 +1492,9 @@ func (m *Manager) refreshAuthForRequestAtEpoch(ctx context.Context, id, failedAc
 				return nil, err
 			}
 			terminalRefresh := isTerminalRefreshError(current, err)
+			if terminalRefresh || invalidGrant {
+				warnClaudeSignIn(current)
+			}
 			sanitizedRefreshErr := sanitizeRenewalError(current, err)
 			wasTerminalUnauthorized := hasUnauthorizedAuthFailure(current)
 			if wasTerminalUnauthorized {
