@@ -167,8 +167,10 @@ type OAuthProfile struct {
 		Email string `json:"email"`
 	} `json:"account"`
 	Organization struct {
-		UUID string `json:"uuid"`
-		Name string `json:"name"`
+		UUID               string `json:"uuid"`
+		Name               string `json:"name"`
+		Type               string `json:"organization_type"`
+		SubscriptionStatus string `json:"subscription_status"`
 	} `json:"organization"`
 }
 
@@ -601,6 +603,8 @@ func (o *ClaudeAuth) refreshTokensSingleFlight(ctx context.Context, refreshToken
 	tokenData.AccountUUID = profile.Account.UUID
 	tokenData.OrganizationUUID = profile.Organization.UUID
 	tokenData.OrganizationName = profile.Organization.Name
+	tokenData.OrganizationType = profile.Organization.Type
+	tokenData.SubscriptionStatus = profile.Organization.SubscriptionStatus
 	return tokenData, nil
 }
 

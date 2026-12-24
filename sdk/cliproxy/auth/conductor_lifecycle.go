@@ -380,6 +380,9 @@ func (m *Manager) updateInternalLocked(ctx context.Context, base, auth *Auth, mo
 	if isFileSnapshot && auth.CreatedAt.IsZero() {
 		auth.CreatedAt = existing.CreatedAt
 	}
+	if _, marked := auth.Metadata[MetadataDisabledBySubscription]; marked && existing.Disabled && !auth.Disabled {
+		auth.Metadata[MetadataDisabledBySubscription] = false
+	}
 	auth.Success = existing.Success
 	auth.Failed = existing.Failed
 	auth.recentRequests = existing.recentRequests

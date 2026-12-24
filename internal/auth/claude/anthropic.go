@@ -22,7 +22,9 @@ type ClaudeTokenData struct {
 	// OrganizationUUID identifies the Anthropic organization returned by OAuth.
 	OrganizationUUID string `json:"organization_uuid"`
 	// OrganizationName is the display name returned by OAuth.
-	OrganizationName string `json:"organization_name"`
+	OrganizationName   string `json:"organization_name"`
+	OrganizationType   string `json:"organization_type,omitempty"`
+	SubscriptionStatus string `json:"subscription_status,omitempty"`
 	// Expire is the timestamp of the token expiry.
 	Expire string `json:"expired"`
 }
@@ -37,4 +39,18 @@ type ClaudeAuthBundle struct {
 	DeviceIDs []string `json:"claude_device_ids"`
 	// LastRefresh is the timestamp of the last token refresh.
 	LastRefresh string `json:"last_refresh"`
+}
+
+func (d *ClaudeTokenData) PaidSubscription() (paid, known bool) {
+	switch d.SubscriptionStatus {
+	case "canceled", "unpaid", "incomplete_expired", "paused":
+		return false, true
+	}
+	switch d.OrganizationType {
+	case "claude_free":
+		return false, true
+	case "claude_pro", "claude_max", "claude_team", "claude_enterprise":
+		return true, d.SubscriptionStatus == "active" || d.SubscriptionStatus == "trialing"
+	}
+	return false, false
 }

@@ -568,7 +568,7 @@ func TestRefreshTokensUsesNative220ControlPlaneShape(t *testing.T) {
 						StatusCode: http.StatusOK,
 						Body: io.NopCloser(strings.NewReader(`{
 							"account":{"uuid":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","email":"shared@example.com"},
-							"organization":{"uuid":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","name":"Shared Org"}
+							"organization":{"uuid":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","name":"Shared Org","organization_type":"claude_pro","subscription_status":"active"}
 						}`)),
 						Header:  make(http.Header),
 						Request: req,
@@ -590,6 +590,9 @@ func TestRefreshTokensUsesNative220ControlPlaneShape(t *testing.T) {
 	}
 	if tokenData.AccountUUID == "" || tokenData.Email == "" || tokenData.OrganizationUUID == "" {
 		t.Fatalf("profile identity was not populated: %#v", tokenData)
+	}
+	if paid, known := tokenData.PaidSubscription(); !paid || !known {
+		t.Fatalf("PaidSubscription() = %t, %t, want an active paid plan", paid, known)
 	}
 }
 

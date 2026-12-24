@@ -1,5 +1,7 @@
 package auth
 
+const MetadataDisabledBySubscription = "disabled_by_subscription"
+
 // Status represents the lifecycle state of an Auth entry.
 type Status string
 

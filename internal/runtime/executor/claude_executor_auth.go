@@ -178,5 +178,22 @@ func (e *ClaudeExecutor) Refresh(ctx context.Context, auth *cliproxyauth.Auth) (
 	claudeauth.StoreMetadataValue(&auth.Metadata, "expired", td.Expire)
 	claudeauth.StoreMetadataValue(&auth.Metadata, "type", "claude")
 	claudeauth.StoreMetadataValue(&auth.Metadata, "last_refresh", time.Now().Format(time.RFC3339))
+	applyClaudeSubscription(auth, td)
 	return auth, nil
+}
+
+func applyClaudeSubscription(auth *cliproxyauth.Auth, td *claudeauth.ClaudeTokenData) {
+	paid, known := td.PaidSubscription()
+	autoDisabled, _ := auth.Metadata[cliproxyauth.MetadataDisabledBySubscription].(bool)
+	if !known || paid != auth.Disabled || (paid && !autoDisabled) {
+		return
+	}
+	auth.Disabled = !paid
+	auth.Status = cliproxyauth.StatusActive
+	if auth.Disabled {
+		auth.Status = cliproxyauth.StatusDisabled
+	}
+	claudeauth.StoreMetadataValue(&auth.Metadata, "disabled", auth.Disabled)
+	claudeauth.StoreMetadataValue(&auth.Metadata, cliproxyauth.MetadataDisabledBySubscription, auth.Disabled)
+	log.Warnf("Claude account %s: disabled=%t (plan %q, subscription %q)", auth.ID, auth.Disabled, td.OrganizationType, td.SubscriptionStatus)
 }
