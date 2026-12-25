@@ -3390,11 +3390,14 @@ func TestModelsForCPAClientSerializesWebSearchCapabilities(t *testing.T) {
 		slug, _ := model["slug"].(string)
 		entries[slug] = model
 	}
-	for _, modelID := range []string{"cpa-search-codex-model", "cpa-search-xai-model", "cpa-search-claude-model", "team/cpa-prefixed-search-model"} {
+	for _, modelID := range []string{"cpa-search-codex-model", "team/cpa-prefixed-search-model"} {
 		assertSerializedCPAWebSearch(t, entries[modelID], true)
 	}
-	for _, modelID := range []string{"cpa-no-search-gemini-model", "cpa-mixed-search-model"} {
-		assertSerializedCPAWebSearch(t, entries[modelID], false)
+	assertSerializedCPAWebSearch(t, entries["cpa-mixed-search-model"], false)
+	for _, modelID := range []string{"cpa-search-xai-model", "cpa-search-claude-model", "cpa-no-search-gemini-model"} {
+		if entries[modelID] != nil {
+			t.Errorf("non-codex model %q is listed", modelID)
+		}
 	}
 
 	legacyRequest := httptest.NewRequest(http.MethodGet, "/v1/models?client_version=0.153.4", nil)

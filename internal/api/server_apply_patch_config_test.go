@@ -14,7 +14,7 @@ import (
 )
 
 func TestModelsApplyPatchClientConfigAndReload(t *testing.T) {
-	for _, source := range []string{"local", "home"} {
+	for source, wantModels := range map[string]int{"local": 3, "home": 4} {
 		t.Run(source, func(t *testing.T) {
 			modelRegistry := registry.GetGlobalRegistry()
 			models := []*registry.ModelInfo{{ID: "gpt-5.5"}, {ID: "config-patch-synthetic"}, {ID: "gpt-image-2"}}
@@ -89,8 +89,8 @@ func TestModelsApplyPatchClientConfigAndReload(t *testing.T) {
 								t.Errorf("version %q model %s: apply_patch_tool_type = %#v (present %t), want %#v", version, entry["slug"], value, present, want)
 							}
 						}
-						if seen != 4 {
-							t.Fatalf("checked %d models, want 4", seen)
+						if seen != wantModels {
+							t.Fatalf("checked %d models, want %d", seen, wantModels)
 						}
 					}
 				})
