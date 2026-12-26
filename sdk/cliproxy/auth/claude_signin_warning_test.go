@@ -9,9 +9,16 @@ import (
 )
 
 func TestRefreshAuthForRequest_ClaudeInvalidGrantWarnsOncePerRefreshToken(t *testing.T) {
-	var messages []string
+	type notice struct {
+		message   string
+		command   string
+		loginArgs []string
+	}
+	var notices []notice
 	previous := notifyClaudeSignIn
-	notifyClaudeSignIn = func(message string) { messages = append(messages, message) }
+	notifyClaudeSignIn = func(message, command string, loginArgs []string) {
+		notices = append(notices, notice{message: message, command: command, loginArgs: loginArgs})
+	}
 	t.Cleanup(func() { notifyClaudeSignIn = previous })
 
 	ctx := context.Background()
@@ -39,10 +46,14 @@ func TestRefreshAuthForRequest_ClaudeInvalidGrantWarnsOncePerRefreshToken(t *tes
 	_, _ = manager.refreshAuthForRequest(ctx, auth.ID, "")
 	_, _ = manager.refreshAuthForRequest(withForceRefresh(ctx), auth.ID, "")
 
-	if len(messages) != 1 {
-		t.Fatalf("notifications = %d, want 1: %q", len(messages), messages)
+	if len(notices) != 1 {
+		t.Fatalf("notifications = %d, want 1: %+v", len(notices), notices)
 	}
-	if !strings.Contains(messages[0], "owner@example.com") || !strings.HasSuffix(messages[0], " -claude-login") {
-		t.Fatalf("notification = %q, want the account and the login command", messages[0])
+	got := notices[0]
+	if !strings.Contains(got.message, "owner@example.com") || !strings.HasSuffix(got.message, "Run: "+got.command) {
+		t.Fatalf("notification = %q, command = %q, want the account and matching login command", got.message, got.command)
+	}
+	if !strings.HasSuffix(got.command, " -claude-login") || len(got.loginArgs) == 0 || got.loginArgs[len(got.loginArgs)-1] != "-claude-login" {
+		t.Fatalf("command = %q, loginArgs = %v, want trailing -claude-login", got.command, got.loginArgs)
 	}
 }

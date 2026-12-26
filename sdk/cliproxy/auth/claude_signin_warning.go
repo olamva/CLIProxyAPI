@@ -14,12 +14,29 @@ import (
 
 var claudeSignInWarned sync.Map
 
-var notifyClaudeSignIn = func(message string) {
+var notifyClaudeSignIn = func(message, command string, loginArgs []string) {
 	if runtime.GOOS != "darwin" || testing.Testing() {
 		return
 	}
 	go func() {
-		_ = exec.Command("osascript", "-e", "on run argv", "-e", `display alert "CLIProxyAPI" message (item 1 of argv) as critical`, "-e", "end run", message).Run()
+		out, err := exec.Command(
+			"osascript",
+			"-e", "on run argv",
+			"-e", `button returned of (display alert "CLIProxyAPI" message (item 1 of argv) as critical buttons {"OK", "Copy command", "Sign in"} default button "Sign in" cancel button "OK")`,
+			"-e", "end run",
+			message,
+		).Output()
+		if err != nil {
+			return
+		}
+		switch strings.TrimSpace(string(out)) {
+		case "Copy command":
+			cmd := exec.Command("pbcopy")
+			cmd.Stdin = strings.NewReader(command)
+			_ = cmd.Run()
+		case "Sign in":
+			_ = exec.Command(os.Args[0], loginArgs...).Run()
+		}
 	}()
 }
 
@@ -34,8 +51,9 @@ func warnClaudeSignIn(auth *Auth) {
 	if account == "" {
 		account = auth.ID
 	}
-	login := strings.Join(append([]string{filepath.Base(os.Args[0])}, os.Args[1:]...), " ") + " -claude-login"
+	loginArgs := append(append([]string(nil), os.Args[1:]...), "-claude-login")
+	login := strings.Join(append([]string{filepath.Base(os.Args[0])}, loginArgs...), " ")
 	message := "Claude account " + account + " needs sign-in. Run: " + login
 	log.Warn(message)
-	notifyClaudeSignIn(message)
+	notifyClaudeSignIn(message, login, loginArgs)
 }
